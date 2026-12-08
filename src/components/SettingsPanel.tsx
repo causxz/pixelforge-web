@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { BookmarkPlus, X } from 'lucide-react';
 import { BUILT_IN_PRESETS, useQueueStore } from '../store/useQueueStore';
 import type {
@@ -9,7 +9,12 @@ import type {
 } from '../types';
 import { sanitizeMaxWidth, sanitizeQuality } from '../utils/fileHelpers';
 
-type SettingsTab = 'image' | 'media' | 'document';
+export type SettingsTab = 'image' | 'media' | 'document';
+
+interface SettingsPanelProps {
+  activeTab?: SettingsTab;
+  onTabChange?: (tab: SettingsTab) => void;
+}
 
 const IMAGE_OUTPUT_FORMATS: { value: OutputFormat; label: string; hint: string }[] = [
   { value: 'webp', label: 'WebP', hint: 'Melhor equilíbrio web' },
@@ -55,7 +60,15 @@ const SHORT_PRESET_LABEL: Record<string, string> = {
   'builtin-min': 'Mínimo',
 };
 
-export function SettingsPanel() {
+const ACTIVE_AMBER_BTN =
+  'border-[#f59e0b] bg-[#f59e0b] font-semibold text-[#09090b] hover:bg-[#fbbf24]';
+const INACTIVE_BTN =
+  'border-[#27272a] bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] hover:text-[#fafafa]';
+
+export function SettingsPanel({
+  activeTab: controlledTab,
+  onTabChange,
+}: SettingsPanelProps) {
   const config = useQueueStore((s) => s.config);
   const customPresets = useQueueStore((s) => s.customPresets);
   const updateConfig = useQueueStore((s) => s.updateConfig);
@@ -64,7 +77,13 @@ export function SettingsPanel() {
   const saveCustomPreset = useQueueStore((s) => s.saveCustomPreset);
   const deleteCustomPreset = useQueueStore((s) => s.deleteCustomPreset);
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('image');
+  const [internalTab, setInternalTab] = useState<SettingsTab>('image');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: SettingsTab) => {
+    if (onTabChange) onTabChange(tab);
+    else setInternalTab(tab);
+  };
+
   const [qualityInput, setQualityInput] = useState(String(config.qualidade));
   const [maxWidthInput, setMaxWidthInput] = useState(
     config.larguraMaxima ? String(config.larguraMaxima) : ''
@@ -97,9 +116,10 @@ export function SettingsPanel() {
   };
 
   const allPresets = [...BUILT_IN_PRESETS, ...customPresets];
+  const effortPercent = ((config.esforco - 1) / 8) * 100;
 
   return (
-    <div className="flex flex-col divide-y divide-[#27272a]">
+    <div className="flex flex-col divide-y divide-[#27272a]/80">
       {/* Inspector Header */}
       <div className="flex items-center justify-between px-4 py-3">
         <span className="text-[11px] font-medium uppercase tracking-wider text-[#71717a]">
@@ -109,9 +129,9 @@ export function SettingsPanel() {
           type="button"
           onClick={resetConfig}
           title="Restaurar padrões (Qualidade: 80, Largura: Original)"
-          className="text-[11px] font-medium text-[#a1a1aa] transition-colors duration-150 ease-out hover:text-[#f4f4f5]"
+          className="text-[11px] font-medium text-[#a1a1aa] transition-colors duration-150 ease-out hover:text-amber-400"
         >
-          Restaurar
+          Restaurar padrões
         </button>
       </div>
 
@@ -120,10 +140,10 @@ export function SettingsPanel() {
         <div className="grid grid-cols-3 rounded-md border border-[#27272a] bg-[#18181b] p-0.5 text-xs">
           {(
             [
-              { id: 'image', label: 'Imagens' },
-              { id: 'media', label: 'Áudio/Vídeo' },
-              { id: 'document', label: 'Documentos' },
-            ] as { id: SettingsTab; label: string }[]
+              { id: 'image', label: 'Imagens', dotClass: 'bg-sky-400' },
+              { id: 'media', label: 'Áudio/Vídeo', dotClass: 'bg-violet-400' },
+              { id: 'document', label: 'Documentos', dotClass: 'bg-rose-400' },
+            ] as { id: SettingsTab; label: string; dotClass: string }[]
           ).map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -131,13 +151,14 @@ export function SettingsPanel() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded py-1.5 text-center transition-colors duration-150 ease-out ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded py-1.5 transition-colors duration-150 ease-out ${
                   active
                     ? 'bg-[#27272a] font-medium text-[#fafafa]'
                     : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
                 }`}
               >
-                {tab.label}
+                <span className={`h-1.5 w-1.5 rounded-full ${tab.dotClass}`} />
+                <span>{tab.label}</span>
               </button>
             );
           })}
@@ -157,7 +178,7 @@ export function SettingsPanel() {
                 onClick={() => setShowPresetForm((v) => !v)}
                 title="Salvar configuração atual como preset"
                 aria-label="Salvar preset"
-                className="rounded p-1 text-[#71717a] transition-colors duration-150 ease-out hover:bg-[#18181b] hover:text-[#f4f4f5]"
+                className="rounded p-1 text-[#71717a] transition-colors duration-150 ease-out hover:bg-[#18181b] hover:text-amber-400"
               >
                 <BookmarkPlus className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>
@@ -181,11 +202,11 @@ export function SettingsPanel() {
                   onChange={(e) => setNewPresetName(e.target.value)}
                   placeholder="Nome do preset…"
                   maxLength={40}
-                  className="h-7 min-w-0 flex-1 rounded-md border border-[#27272a] bg-[#18181b] px-2 text-xs text-[#f4f4f5] placeholder:text-[#71717a] focus:border-[#52525b] focus:outline-none"
+                  className="h-7 min-w-0 flex-1 rounded-md border border-[#27272a] bg-[#18181b] px-2 text-xs text-[#f4f4f5] placeholder:text-[#71717a] focus:border-amber-500/60 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="h-7 rounded-md bg-[#fafafa] px-2.5 text-xs font-medium text-[#09090b] transition-colors duration-150 ease-out hover:bg-zinc-200"
+                  className="h-7 rounded-md bg-[#f59e0b] px-2.5 text-xs font-semibold text-[#09090b] transition-colors duration-150 ease-out hover:bg-[#fbbf24]"
                 >
                   Salvar
                 </button>
@@ -204,9 +225,7 @@ export function SettingsPanel() {
                   <div
                     key={preset.id}
                     className={`inline-flex h-7 items-center rounded-md border text-xs transition-colors duration-150 ease-out ${
-                      isActive
-                        ? 'border-[#fafafa] bg-[#fafafa] font-medium text-[#09090b]'
-                        : 'border-[#27272a] bg-[#18181b] text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
+                      isActive ? ACTIVE_AMBER_BTN : INACTIVE_BTN
                     }`}
                   >
                     <button
@@ -250,10 +269,8 @@ export function SettingsPanel() {
                     type="button"
                     title={fmt.hint}
                     onClick={() => updateConfig({ formatoSaida: fmt.value }, true)}
-                    className={`h-8 rounded-md border text-xs font-medium transition-colors duration-150 ease-out ${
-                      active
-                        ? 'border-[#fafafa] bg-[#fafafa] text-[#09090b]'
-                        : 'border-[#27272a] bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] hover:text-[#fafafa]'
+                    className={`h-8 rounded-md border text-xs transition-colors duration-150 ease-out ${
+                      active ? ACTIVE_AMBER_BTN : `${INACTIVE_BTN} font-medium`
                     }`}
                   >
                     {fmt.label}
@@ -261,6 +278,17 @@ export function SettingsPanel() {
                 );
               })}
             </div>
+
+            {config.formatoSaida === 'svg' && (
+              <p className="mt-2 text-[11px] text-sky-400/90">
+                SVG é minificado mantendo vetor original (fotos raster usam WebP/AVIF/PNG/JPG).
+              </p>
+            )}
+            {config.formatoSaida === 'pdf' && (
+              <p className="mt-2 text-[11px] text-rose-400/90">
+                Imagens são incorporadas em páginas PDF preservando proporção.
+              </p>
+            )}
           </div>
         </>
       )}
@@ -280,10 +308,8 @@ export function SettingsPanel() {
                     type="button"
                     title={fmt.hint}
                     onClick={() => updateConfig({ formatoSaidaMidia: fmt.value }, true)}
-                    className={`h-8 rounded-md border text-xs font-medium transition-colors duration-150 ease-out ${
-                      active
-                        ? 'border-[#fafafa] bg-[#fafafa] text-[#09090b]'
-                        : 'border-[#27272a] bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] hover:text-[#fafafa]'
+                    className={`h-8 rounded-md border text-xs transition-colors duration-150 ease-out ${
+                      active ? ACTIVE_AMBER_BTN : `${INACTIVE_BTN} font-medium`
                     }`}
                   >
                     {fmt.label}
@@ -304,10 +330,10 @@ export function SettingsPanel() {
                     key={codec}
                     type="button"
                     onClick={() => updateConfig({ codecVideoMp4: codec }, true)}
-                    className={`h-7 text-xs font-medium transition-colors duration-150 ease-out ${
+                    className={`h-7 text-xs transition-colors duration-150 ease-out ${
                       config.codecVideoMp4 === codec
-                        ? 'bg-[#fafafa] text-[#09090b]'
-                        : 'text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
+                        ? 'bg-[#f59e0b] font-semibold text-[#09090b]'
+                        : 'font-medium text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
                     }`}
                   >
                     {codec === 'h264' ? 'H.264' : 'H.265 / HEVC'}
@@ -334,7 +360,7 @@ export function SettingsPanel() {
                   onClick={() => updateConfig({ bitrateAudioKbps: kbps }, true)}
                   className={`h-7 font-mono text-xs tabular-nums transition-colors duration-150 ease-out ${
                     config.bitrateAudioKbps === kbps
-                      ? 'bg-[#fafafa] font-medium text-[#09090b]'
+                      ? 'bg-[#f59e0b] font-semibold text-[#09090b]'
                       : 'text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
                   }`}
                 >
@@ -345,7 +371,7 @@ export function SettingsPanel() {
           </div>
 
           <p className="text-[11px] leading-relaxed text-[#71717a]">
-            WebM utiliza VP9 via FFmpeg Wasm. Codificação WebM AV1 não é incluída no core client-side.
+            WebM utiliza VP9 via FFmpeg Wasm (codificação WebM AV1 não incluída client-side).
           </p>
         </div>
       )}
@@ -364,10 +390,8 @@ export function SettingsPanel() {
                     key={fmt.value}
                     type="button"
                     onClick={() => updateConfig({ formatoSaidaDocumento: fmt.value }, true)}
-                    className={`h-8 rounded-md border text-xs font-medium transition-colors duration-150 ease-out ${
-                      active
-                        ? 'border-[#fafafa] bg-[#fafafa] text-[#09090b]'
-                        : 'border-[#27272a] bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] hover:text-[#fafafa]'
+                    className={`h-8 rounded-md border text-xs transition-colors duration-150 ease-out ${
+                      active ? ACTIVE_AMBER_BTN : `${INACTIVE_BTN} font-medium`
                     }`}
                   >
                     {fmt.label}
@@ -378,7 +402,7 @@ export function SettingsPanel() {
           </div>
 
           <p className="text-[11px] leading-relaxed text-[#71717a]">
-            Conversões PDF, DOCX, XLSX e TXT operam localmente por texto e tabelas. PDFs multipágina para imagem exportam em .ZIP.
+            Múltiplas páginas de PDF convertidas para imagem são exportadas automaticamente em .ZIP.
           </p>
         </div>
       )}
@@ -386,12 +410,28 @@ export function SettingsPanel() {
       {/* Quality Slider (Default 80) */}
       <div className="px-4 py-3.5">
         <div className="mb-2.5 flex items-center justify-between gap-2">
-          <label
-            htmlFor="global-quality-number"
-            className="text-[11px] font-medium uppercase tracking-wider text-[#71717a]"
-          >
-            Qualidade
-          </label>
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="global-quality-number"
+              className="text-[11px] font-medium uppercase tracking-wider text-[#71717a]"
+            >
+              Qualidade
+            </label>
+            {config.qualidade === 80 ? (
+              <span className="rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-400">
+                Padrão 80
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => updateConfig({ qualidade: 80 }, true)}
+                className="font-mono text-[10px] text-amber-400 transition-colors duration-150 ease-out hover:text-amber-300"
+              >
+                Resetar 80
+              </button>
+            )}
+          </div>
+
           <div className="flex items-center gap-1">
             <input
               id="global-quality-number"
@@ -415,7 +455,7 @@ export function SettingsPanel() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') commitQualityInput();
               }}
-              className="no-spin h-6 w-12 rounded border border-[#27272a] bg-[#18181b] px-1.5 text-right font-mono text-xs font-medium tabular-nums text-[#f4f4f5] focus:border-[#52525b] focus:outline-none"
+              className="no-spin h-6 w-12 rounded border border-[#27272a] bg-[#18181b] px-1.5 text-right font-mono text-xs font-medium tabular-nums text-[#f4f4f5] focus:border-amber-500/60 focus:outline-none"
             />
             <span className="font-mono text-xs text-[#71717a]">%</span>
           </div>
@@ -432,6 +472,7 @@ export function SettingsPanel() {
             setQualityInput(String(val));
             updateConfig({ qualidade: val });
           }}
+          style={{ '--range-progress': `${config.qualidade}%` } as CSSProperties}
           className="studio-range w-full"
         />
 
@@ -481,7 +522,7 @@ export function SettingsPanel() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') commitMaxWidthInput();
               }}
-              className="no-spin h-6 w-20 rounded border border-[#27272a] bg-[#18181b] px-2 text-right font-mono text-xs font-medium tabular-nums text-[#f4f4f5] placeholder:font-sans placeholder:font-normal placeholder:text-[#71717a] focus:border-[#52525b] focus:outline-none"
+              className="no-spin h-6 w-20 rounded border border-[#27272a] bg-[#18181b] px-2 text-right font-mono text-xs font-medium tabular-nums text-[#f4f4f5] placeholder:font-sans placeholder:font-normal placeholder:text-[#71717a] focus:border-amber-500/60 focus:outline-none"
             />
             <span className="font-mono text-xs text-[#71717a]">px</span>
           </div>
@@ -499,7 +540,7 @@ export function SettingsPanel() {
                   chip.value !== null ? 'font-mono tabular-nums' : 'font-sans'
                 } ${
                   active
-                    ? 'bg-[#fafafa] font-medium text-[#09090b]'
+                    ? 'bg-[#f59e0b] font-semibold text-[#09090b]'
                     : 'text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
                 }`}
               >
@@ -516,7 +557,7 @@ export function SettingsPanel() {
             onChange={(e) =>
               updateConfig({ naoAmpliarMenores: e.target.checked }, true)
             }
-            className="h-3.5 w-3.5 rounded border-[#3f3f46] bg-[#18181b] accent-[#fafafa]"
+            className="h-3.5 w-3.5 rounded border-[#3f3f46] bg-[#18181b] accent-[#f59e0b]"
           />
           <span>Não ampliar menores</span>
         </label>
@@ -541,6 +582,7 @@ export function SettingsPanel() {
               max={9}
               value={config.esforco}
               onChange={(e) => updateConfig({ esforco: Number(e.target.value) })}
+              style={{ '--range-progress': `${effortPercent}%` } as CSSProperties}
               className="studio-range w-full"
             />
             <div className="mt-1.5 flex justify-between text-[11px] text-[#71717a]">
@@ -570,7 +612,7 @@ export function SettingsPanel() {
                     onClick={() => updateConfig({ corFundoJpeg: hex }, true)}
                     className={`h-5 w-5 rounded border transition-colors duration-150 ease-out ${
                       config.corFundoJpeg.toUpperCase() === hex
-                        ? 'border-[#fafafa] ring-1 ring-[#fafafa]'
+                        ? 'border-[#f59e0b] ring-1 ring-[#f59e0b]'
                         : 'border-[#3f3f46]'
                     }`}
                     style={{ backgroundColor: hex }}

@@ -99,13 +99,15 @@ export function Dropzone({ compact, onFilesAdded }: DropzoneProps) {
     <>
       {isDragActive && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#09090b]/85 backdrop-blur-[2px]">
-          <div className="flex flex-col items-center gap-2.5 rounded-xl border border-[#f4f4f5] bg-[#121215] px-10 py-8 text-center">
-            <Upload className="h-6 w-6 text-[#f4f4f5]" strokeWidth={1.5} />
+          <div className="flex flex-col items-center gap-2.5 rounded-xl border border-amber-500/60 bg-[#121215] px-10 py-8 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-400">
+              <Upload className="h-5 w-5" strokeWidth={1.75} />
+            </div>
             <p className="text-sm font-medium text-[#f4f4f5]">
               Solte para adicionar à fila
             </p>
-            <p className="text-xs text-[#71717a]">
-              Processamento 100% local
+            <p className="text-xs text-[#a1a1aa]">
+              Processamento 100% local no navegador
             </p>
           </div>
         </div>
@@ -129,17 +131,17 @@ export function Dropzone({ compact, onFilesAdded }: DropzoneProps) {
           onClick={() => inputRef.current?.click()}
           className={`flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-dashed px-3.5 text-left transition-colors duration-150 ease-out ${
             isDragActive
-              ? 'border-solid border-[#f4f4f5] bg-[#18181b]'
-              : 'border-[#27272a] bg-[#0c0c0e] hover:border-[#52525b] hover:bg-[#121215]'
+              ? 'border-solid border-amber-500/60 bg-amber-500/[0.04]'
+              : 'border-[#27272a] bg-[#0e0e11] hover:border-amber-500/45 hover:bg-[#141418]'
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <Upload className="h-4 w-4 text-[#71717a]" strokeWidth={1.5} />
-            <span className="text-xs font-medium text-[#a1a1aa]">
-              Adicionar mais arquivos
+            <Upload className="h-4 w-4 text-amber-400" strokeWidth={1.5} />
+            <span className="text-xs font-medium text-[#d4d4d8]">
+              Adicionar mais arquivos ao lote
             </span>
           </div>
-          <kbd className="rounded border border-[#27272a] bg-[#18181b] px-1.5 py-0.5 font-mono text-[10px] text-[#71717a]">
+          <kbd className="rounded border border-[#27272a] bg-[#18181b] px-1.5 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
             Ctrl+V
           </kbd>
         </button>
@@ -154,25 +156,38 @@ export function Dropzone({ compact, onFilesAdded }: DropzoneProps) {
               inputRef.current?.click();
             }
           }}
-          className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border px-8 py-14 text-center transition-colors duration-150 ease-out ${
+          className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border bg-gradient-to-b from-[#141418] to-[#0e0e11] px-6 py-9 text-center transition-colors duration-150 ease-out ${
             isDragActive
-              ? 'border-solid border-[#f4f4f5] bg-[#18181b]'
-              : 'border-dashed border-[#3f3f46] bg-[#0c0c0e] hover:border-[#71717a] hover:bg-[#121215]'
+              ? 'border-solid border-amber-500/60 bg-amber-500/[0.04]'
+              : 'border-dashed border-[#3f3f46] hover:border-amber-500/45'
           }`}
         >
-          <Upload
-            className="mb-3.5 h-6 w-6 text-[#a1a1aa]"
-            strokeWidth={1.5}
-          />
-          <h2 className="text-sm font-medium text-[#f4f4f5]">
-            Solte imagens aqui ou clique para selecionar
+          <div
+            className={`mb-3.5 flex h-11 w-11 items-center justify-center rounded-xl border transition-colors duration-150 ease-out ${
+              isDragActive
+                ? 'border-amber-500/45 bg-amber-500/15 text-amber-400'
+                : 'border-[#27272a] bg-[#18181b] text-[#d4d4d8] group-hover:border-amber-500/40 group-hover:bg-amber-500/10 group-hover:text-amber-400'
+            }`}
+          >
+            <Upload className="h-5 w-5" strokeWidth={1.6} />
+          </div>
+
+          <h2 className="text-sm font-medium text-[#f4f4f5] sm:text-base">
+            Arraste qualquer arquivo aqui ou clique para selecionar
           </h2>
-          <p className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-xs text-[#71717a]">
-            <span>AVIF, WebP, PNG, JPG, SVG, GIF · MP3, MP4, WebM · PDF, DOCX, XLSX, TXT</span>
-            <kbd className="rounded border border-[#27272a] bg-[#18181b] px-1.5 py-0.5 font-mono text-[11px] text-[#a1a1aa]">
-              Ctrl+V
-            </kbd>
-          </p>
+
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[11px] text-[#a1a1aa]">
+            <span className="rounded-md border border-[#27272a] bg-[#18181b] px-2 py-0.5 font-mono">
+              Imagens até 50MB
+            </span>
+            <span className="rounded-md border border-[#27272a] bg-[#18181b] px-2 py-0.5 font-mono">
+              Áudio/Vídeo até 250MB
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#27272a] bg-[#18181b] px-2 py-0.5">
+              <span>Colar</span>
+              <kbd className="font-mono text-[#f4f4f5]">Ctrl+V</kbd>
+            </span>
+          </div>
         </div>
       )}
     </>

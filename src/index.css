@@ -23,12 +23,25 @@
   }
 }
 
-/* Crisp studio range slider (4px track, 14px white circular thumb) */
+/* Studio workbench dot-grid canvas texture */
+.studio-dot-grid {
+  background-color: #09090b;
+  background-image: radial-gradient(#27272a 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Tactile Solar Amber studio range slider */
 .studio-range {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
-  background: #27272a;
+  background: linear-gradient(
+    to right,
+    #f59e0b 0%,
+    #f59e0b var(--range-progress, 80%),
+    #27272a var(--range-progress, 80%),
+    #27272a 100%
+  );
   border-radius: 9999px;
   outline: none;
   cursor: pointer;
@@ -41,13 +54,13 @@
   height: 14px;
   border-radius: 9999px;
   background: #fafafa;
-  border: 1px solid #09090b;
+  border: 2px solid #f59e0b;
   cursor: pointer;
   transition: transform 150ms ease-out;
 }
 
 .studio-range::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
+  transform: scale(1.14);
 }
 
 .studio-range::-moz-range-track {
@@ -56,18 +69,24 @@
   border-radius: 9999px;
 }
 
+.studio-range::-moz-range-progress {
+  height: 4px;
+  background: #f59e0b;
+  border-radius: 9999px;
+}
+
 .studio-range::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
   background: #fafafa;
-  border: 1px solid #09090b;
+  border: 2px solid #f59e0b;
   cursor: pointer;
   transition: transform 150ms ease-out;
 }
 
 .studio-range::-moz-range-thumb:hover {
-  transform: scale(1.12);
+  transform: scale(1.14);
 }
 
 /* Hide browser number spinners for compact monospace inputs */

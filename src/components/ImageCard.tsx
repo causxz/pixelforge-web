@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   ArrowRight,
   Download,
@@ -13,7 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { resolveItemOutputFormat, useQueueStore } from '../store/useQueueStore';
-import type { ImageItem, Mp4VideoCodec, OutputFormat } from '../types';
+import type { FileCategory, ImageItem, Mp4VideoCodec, OutputFormat } from '../types';
 import {
   formatBytes,
   getAllowedOutputFormats,
@@ -28,6 +28,13 @@ interface ImageCardProps {
 }
 
 const VISUAL_COMPARE_FORMATS: OutputFormat[] = ['avif', 'webp', 'jpeg', 'png', 'gif', 'svg'];
+
+const CATEGORY_BADGE_STYLE: Record<FileCategory, string> = {
+  image: 'border-sky-500/20 bg-sky-500/10 text-sky-400',
+  document: 'border-rose-500/20 bg-rose-500/10 text-rose-400',
+  audio: 'border-violet-500/20 bg-violet-500/10 text-violet-400',
+  video: 'border-violet-500/20 bg-violet-500/10 text-violet-400',
+};
 
 export function ImageCard({ item }: ImageCardProps) {
   const globalConfig = useQueueStore((s) => s.config);
@@ -111,13 +118,13 @@ export function ImageCard({ item }: ImageCardProps) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center bg-[#18181b] text-[#a1a1aa]">
         {item.category === 'audio' ? (
-          <Music className="h-4 w-4" strokeWidth={1.5} />
+          <Music className="h-4 w-4 text-violet-400" strokeWidth={1.5} />
         ) : item.category === 'video' ? (
-          <Film className="h-4 w-4" strokeWidth={1.5} />
+          <Film className="h-4 w-4 text-violet-400" strokeWidth={1.5} />
         ) : item.inputFormat === 'xlsx' ? (
-          <FileSpreadsheet className="h-4 w-4" strokeWidth={1.5} />
+          <FileSpreadsheet className="h-4 w-4 text-rose-400" strokeWidth={1.5} />
         ) : (
-          <FileText className="h-4 w-4" strokeWidth={1.5} />
+          <FileText className="h-4 w-4 text-rose-400" strokeWidth={1.5} />
         )}
         <span className="mt-0.5 font-mono text-[9px] font-medium uppercase text-[#71717a]">
           {item.inputFormat}
@@ -134,7 +141,7 @@ export function ImageCard({ item }: ImageCardProps) {
           {renderThumbnail()}
           {item.status === 'processing' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09090b]/75">
-              <Loader2 className="h-4 w-4 animate-spin text-[#fafafa]" />
+              <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
               {typeof item.progress === 'number' && item.progress > 0 && (
                 <span className="mt-0.5 font-mono text-[9px] tabular-nums text-[#f4f4f5]">
                   {item.progress}%
@@ -150,19 +157,31 @@ export function ImageCard({ item }: ImageCardProps) {
             <h3 className="truncate text-xs font-medium text-[#f4f4f5]">
               {item.nomeOriginal}
             </h3>
+
+            <span
+              className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase ${CATEGORY_BADGE_STYLE[item.category]}`}
+            >
+              {item.inputFormat === 'jpeg' ? 'JPG' : item.inputFormat}
+            </span>
+
             <ArrowRight className="h-3 w-3 shrink-0 text-[#71717a]" strokeWidth={1.5} />
-            <span className="truncate font-mono text-xs text-[#a1a1aa]">
+
+            <span className="rounded border border-[#27272a] bg-[#18181b] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase text-[#f4f4f5]">
+              {activeFormat === 'jpeg' ? 'JPG' : activeFormat}
+            </span>
+
+            <span className="truncate font-mono text-[11px] text-[#71717a]">
               {displayOutputName}
             </span>
 
             {hasOverrides && (
-              <span className="rounded border border-[#27272a] bg-[#18181b] px-1.5 py-0.5 text-[10px] font-medium text-[#a1a1aa]">
+              <span className="rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-400">
                 Custom
               </span>
             )}
           </div>
 
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums text-[#71717a]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums text-[#71717a]">
             {item.larguraOriginal > 0 && item.alturaOriginal > 0 && (
               <span>
                 {item.larguraOriginal}×{item.alturaOriginal}
@@ -195,7 +214,7 @@ export function ImageCard({ item }: ImageCardProps) {
             )}
 
             {item.status === 'processing' && (
-              <span className="font-sans text-[#a1a1aa]">
+              <span className="font-sans text-amber-400">
                 {typeof item.progress === 'number' && item.progress > 0
                   ? `Processando ${item.progress}%`
                   : 'Processando…'}
@@ -203,11 +222,15 @@ export function ImageCard({ item }: ImageCardProps) {
             )}
 
             {item.status === 'done' && res && !isLarger && (
-              <span className="font-medium text-emerald-400">-{diffPercent}%</span>
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-400">
+                -{diffPercent}%
+              </span>
             )}
 
             {item.status === 'done' && res && isLarger && (
-              <span className="font-medium text-amber-400">+{diffPercent}% maior</span>
+              <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-400">
+                +{diffPercent}% maior
+              </span>
             )}
           </div>
 
@@ -250,7 +273,7 @@ export function ImageCard({ item }: ImageCardProps) {
         </div>
 
         {/* Actions */}
-        <div className="flex shrink-0 items-center gap-1 self-end sm:self-center">
+        <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-center">
           <button
             type="button"
             onClick={() => setShowOverrides((v) => !v)}
@@ -258,7 +281,7 @@ export function ImageCard({ item }: ImageCardProps) {
             aria-label="Ajustar parâmetros individuais"
             className={`flex h-7 w-7 items-center justify-center rounded-md border transition-colors duration-150 ease-out ${
               showOverrides || hasOverrides
-                ? 'border-[#fafafa] bg-[#fafafa] text-[#09090b]'
+                ? 'border-[#f59e0b] bg-[#f59e0b] text-[#09090b]'
                 : 'border-[#27272a] bg-[#18181b] text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
             }`}
           >
@@ -270,10 +293,10 @@ export function ImageCard({ item }: ImageCardProps) {
               type="button"
               onClick={() => setCompareItemId(item.id)}
               title="Comparar Antes vs. Depois"
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-[#27272a] bg-[#18181b] px-2 text-xs font-medium text-[#d4d4d8] transition-colors duration-150 ease-out hover:bg-[#27272a] hover:text-[#fafafa]"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 text-xs font-medium text-sky-300 transition-colors duration-150 ease-out hover:bg-sky-500/20"
             >
-              <Eye className="h-3.5 w-3.5" strokeWidth={1.5} />
-              <span className="hidden md:inline">Comparar</span>
+              <Eye className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <span>Comparar</span>
             </button>
           )}
 
@@ -282,7 +305,7 @@ export function ImageCard({ item }: ImageCardProps) {
               type="button"
               onClick={() => setShowMediaPlayer((v) => !v)}
               title="Reproduzir prévia"
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-[#27272a] bg-[#18181b] px-2 text-xs font-medium text-[#d4d4d8] transition-colors duration-150 ease-out hover:bg-[#27272a] hover:text-[#fafafa]"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-violet-500/30 bg-violet-500/10 px-2 text-xs font-medium text-violet-300 transition-colors duration-150 ease-out hover:bg-violet-500/20"
             >
               <Play className="h-3.5 w-3.5" strokeWidth={1.5} />
               <span className="hidden md:inline">Prévia</span>
@@ -294,9 +317,9 @@ export function ImageCard({ item }: ImageCardProps) {
               type="button"
               onClick={() => downloadSingleItem(item)}
               title="Baixar arquivo"
-              className="inline-flex h-7 items-center gap-1 rounded-md bg-[#fafafa] px-2.5 text-xs font-medium text-[#09090b] transition-colors duration-150 ease-out hover:bg-zinc-200"
+              className="inline-flex h-7 items-center gap-1 rounded-md bg-[#f59e0b] px-2.5 text-xs font-semibold text-[#09090b] transition-colors duration-150 ease-out hover:bg-[#fbbf24]"
             >
-              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <Download className="h-3.5 w-3.5" strokeWidth={1.85} />
               <span className="hidden md:inline">Baixar</span>
             </button>
           )}
@@ -343,10 +366,10 @@ export function ImageCard({ item }: ImageCardProps) {
                   onClick={() =>
                     updateItemOverrides(item.id, { formatoSaida: fmt }, true)
                   }
-                  className={`h-6 rounded border px-2 text-[11px] font-medium uppercase transition-colors duration-150 ease-out ${
+                  className={`h-6 rounded border px-2 text-[11px] uppercase transition-colors duration-150 ease-out ${
                     activeFormat === fmt
-                      ? 'border-[#fafafa] bg-[#fafafa] text-[#09090b]'
-                      : 'border-[#27272a] bg-[#18181b] text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
+                      ? 'border-[#f59e0b] bg-[#f59e0b] font-semibold text-[#09090b]'
+                      : 'border-[#27272a] bg-[#18181b] font-medium text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
                   }`}
                 >
                   {fmt === 'jpeg' ? 'JPG' : fmt}
@@ -368,10 +391,10 @@ export function ImageCard({ item }: ImageCardProps) {
                     onClick={() =>
                       updateItemOverrides(item.id, { codecVideoMp4: c }, true)
                     }
-                    className={`h-6 rounded border px-2 text-[11px] font-medium uppercase transition-colors duration-150 ease-out ${
+                    className={`h-6 rounded border px-2 text-[11px] uppercase transition-colors duration-150 ease-out ${
                       activeMp4Codec === c
-                        ? 'border-[#fafafa] bg-[#fafafa] text-[#09090b]'
-                        : 'border-[#27272a] bg-[#18181b] text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
+                        ? 'border-[#f59e0b] bg-[#f59e0b] font-semibold text-[#09090b]'
+                        : 'border-[#27272a] bg-[#18181b] font-medium text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#f4f4f5]'
                     }`}
                   >
                     {c}
@@ -402,6 +425,7 @@ export function ImageCard({ item }: ImageCardProps) {
                       qualidade: sanitizeQuality(e.target.value),
                     })
                   }
+                  style={{ '--range-progress': `${activeQuality}%` } as CSSProperties}
                   className="studio-range w-full"
                 />
               </div>
@@ -424,7 +448,7 @@ export function ImageCard({ item }: ImageCardProps) {
                           : sanitizeMaxWidth(e.target.value),
                     })
                   }
-                  className="no-spin h-6 w-20 rounded border border-[#27272a] bg-[#18181b] px-2 font-mono text-xs tabular-nums text-[#f4f4f5] placeholder:font-sans placeholder:text-[#71717a] focus:border-[#52525b] focus:outline-none"
+                  className="no-spin h-6 w-20 rounded border border-[#27272a] bg-[#18181b] px-2 font-mono text-xs tabular-nums text-[#f4f4f5] placeholder:font-sans placeholder:text-[#71717a] focus:border-amber-500/60 focus:outline-none"
                 />
               </div>
             </>

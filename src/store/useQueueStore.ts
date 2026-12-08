@@ -23,8 +23,9 @@ import {
 import { extractSvgDimensions, optimizeSvg, rasterizeSvgToPngBuffer } from '../utils/svgHelpers';
 import { workerPool } from '../workers/pool';
 
-const CONFIG_STORAGE_KEY = 'pixelforge_config_v1';
-const PRESETS_STORAGE_KEY = 'pixelforge_presets_v1';
+export const CONFIG_STORAGE_KEY = 'pixelforge_config_v1';
+export const PRESETS_STORAGE_KEY = 'pixelforge_presets_v1';
+export const LGPD_ACK_STORAGE_KEY = 'pixelforge_lgpd_ack_v1';
 
 export const DEFAULT_CONFIG: GlobalConfig = {
   formatoSaida: 'webp',
@@ -239,6 +240,7 @@ export interface QueueState {
   clearAlerts: () => void;
   setCompareItemId: (id: string | null) => void;
   revokeAllUrls: () => void;
+  purgeAllLocalData: () => Promise<void>;
 }
 
 export const useQueueStore = create<QueueState>((set, get) => ({
@@ -790,6 +792,30 @@ export const useQueueStore = create<QueueState>((set, get) => ({
   revokeAllUrls: () => {
     for (const item of get().items) {
       revokeAllItemUrls(item);
+    }
+  },
+
+  purgeAllLocalData: async () => {
+    get().clearAll();
+    try {
+      localStorage.removeItem(CONFIG_STORAGE_KEY);
+      localStorage.removeItem(PRESETS_STORAGE_KEY);
+      localStorage.removeItem(LGPD_ACK_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    set({
+      config: { ...DEFAULT_CONFIG },
+      customPresets: [],
+      alerts: [],
+    });
+    if (typeof caches !== 'undefined') {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+      } catch {
+        // Ignore Cache Storage errors
+      }
     }
   },
 }));

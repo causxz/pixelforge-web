@@ -1,13 +1,150 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Archive, Loader2, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Archive,
+  ArrowRightLeft,
+  FileImage,
+  FileOutput,
+  FileText,
+  Film,
+  Image as ImageIcon,
+  Loader2,
+  Maximize2,
+  Music,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { AboutModal } from './components/AboutModal';
 import { CompareModal } from './components/CompareModal';
 import { Dropzone } from './components/Dropzone';
+import { GuideModal } from './components/GuideModal';
 import { ImageCard } from './components/ImageCard';
-import { SettingsPanel } from './components/SettingsPanel';
-import { useQueueStore } from './store/useQueueStore';
+import { LgpdBanner } from './components/LgpdBanner';
+import { PrivacyModal } from './components/PrivacyModal';
+import { SettingsPanel, type SettingsTab } from './components/SettingsPanel';
+import { LGPD_ACK_STORAGE_KEY, useQueueStore } from './store/useQueueStore';
+import type { GlobalConfig } from './types';
 import { formatBytes } from './utils/fileHelpers';
 import { exportBatchAsZip } from './utils/zipExporter';
+
+type ToolFamily = 'image' | 'doc' | 'media';
+
+interface QuickToolCard {
+  id: string;
+  title: string;
+  subtitle: string;
+  family: ToolFamily;
+  tab: SettingsTab;
+  accept: string;
+  getConfigPatch: (current: GlobalConfig) => Partial<GlobalConfig>;
+  icon: typeof Sparkles;
+}
+
+const FAMILY_STYLES: Record<
+  ToolFamily,
+  { iconBox: string; cardHover: string }
+> = {
+  image: {
+    iconBox: 'border-sky-500/20 bg-sky-500/10 text-sky-400',
+    cardHover: 'hover:border-sky-500/35',
+  },
+  doc: {
+    iconBox: 'border-rose-500/20 bg-rose-500/10 text-rose-400',
+    cardHover: 'hover:border-rose-500/35',
+  },
+  media: {
+    iconBox: 'border-violet-500/20 bg-violet-500/10 text-violet-400',
+    cardHover: 'hover:border-violet-500/35',
+  },
+};
+
+const QUICK_TOOLS: QuickToolCard[] = [
+  {
+    id: 'compress-image',
+    title: 'Comprimir & Otimizar Imagem',
+    subtitle: 'JPG, PNG, WebP, AVIF • Q:80',
+    family: 'image',
+    tab: 'image',
+    accept: '.png,.jpg,.jpeg,.webp,.avif,.svg,.gif,.bmp,image/*',
+    getConfigPatch: () => ({ formatoSaida: 'webp', qualidade: 80 }),
+    icon: Sparkles,
+  },
+  {
+    id: 'convert-webp-avif',
+    title: 'Converter para WebP / AVIF',
+    subtitle: 'Formatos modernos de alta compressão',
+    family: 'image',
+    tab: 'image',
+    accept: '.png,.jpg,.jpeg,.webp,.avif,.svg,.gif,.bmp,image/*',
+    getConfigPatch: () => ({ formatoSaida: 'avif' }),
+    icon: ArrowRightLeft,
+  },
+  {
+    id: 'resize-image',
+    title: 'Redimensionar Imagem',
+    subtitle: '1920px, 1280px, 800px sem upscale',
+    family: 'image',
+    tab: 'image',
+    accept: '.png,.jpg,.jpeg,.webp,.avif,.svg,.gif,.bmp,image/*',
+    getConfigPatch: (current) => ({
+      larguraMaxima: current.larguraMaxima ?? 1920,
+      naoAmpliarMenores: true,
+    }),
+    icon: Maximize2,
+  },
+  {
+    id: 'images-to-pdf',
+    title: 'Imagens para PDF',
+    subtitle: 'Transforme JPG, PNG, WebP em .pdf',
+    family: 'doc',
+    tab: 'image',
+    accept: '.png,.jpg,.jpeg,.webp,.avif,.svg,.gif,.bmp,image/*',
+    getConfigPatch: () => ({ formatoSaida: 'pdf' }),
+    icon: FileOutput,
+  },
+  {
+    id: 'pdf-to-images',
+    title: 'PDF para Imagens',
+    subtitle: 'Páginas em PNG, JPG, WebP + .zip',
+    family: 'doc',
+    tab: 'document',
+    accept: '.pdf,application/pdf',
+    getConfigPatch: () => ({ formatoSaidaDocumento: 'png' }),
+    icon: FileImage,
+  },
+  {
+    id: 'convert-docs',
+    title: 'Converter Documentos',
+    subtitle: 'PDF, DOCX, XLSX e TXT',
+    family: 'doc',
+    tab: 'document',
+    accept:
+      '.pdf,.docx,.xlsx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain',
+    getConfigPatch: () => ({ formatoSaidaDocumento: 'pdf' }),
+    icon: FileText,
+  },
+  {
+    id: 'convert-video',
+    title: 'Converter & Comprimir Vídeo',
+    subtitle: 'MP4 H.264/H.265, WebM VP9, GIF',
+    family: 'media',
+    tab: 'media',
+    accept: '.mp4,.webm,.gif,video/mp4,video/webm,image/gif',
+    getConfigPatch: () => ({ formatoSaidaMidia: 'mp4' }),
+    icon: Film,
+  },
+  {
+    id: 'extract-audio',
+    title: 'Extrair & Converter Áudio',
+    subtitle: 'MP4/WebM → MP3 • 128–320 kbps',
+    family: 'media',
+    tab: 'media',
+    accept: '.mp3,.mp4,.webm,audio/mpeg,video/mp4,video/webm',
+    getConfigPatch: () => ({ formatoSaidaMidia: 'mp3' }),
+    icon: Music,
+  },
+];
 
 export function App() {
   const items = useQueueStore((s) => s.items);
@@ -15,16 +152,29 @@ export function App() {
   const alerts = useQueueStore((s) => s.alerts);
   const compareItemId = useQueueStore((s) => s.compareItemId);
   const addFiles = useQueueStore((s) => s.addFiles);
+  const updateConfig = useQueueStore((s) => s.updateConfig);
   const clearAll = useQueueStore((s) => s.clearAll);
   const dismissAlert = useQueueStore((s) => s.dismissAlert);
   const setCompareItemId = useQueueStore((s) => s.setCompareItemId);
   const revokeAllUrls = useQueueStore((s) => s.revokeAllUrls);
 
+  const [inspectorTab, setInspectorTab] = useState<SettingsTab>('image');
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [lgpdBannerVisible, setLgpdBannerVisible] = useState(() => {
+    try {
+      return localStorage.getItem(LGPD_ACK_STORAGE_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [isExportingZip, setIsExportingZip] = useState(false);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+
+  const toolFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -99,8 +249,32 @@ export function App() {
     }
   };
 
+  const handleQuickToolClick = (tool: QuickToolCard) => {
+    setInspectorTab(tool.tab);
+    updateConfig(tool.getConfigPatch(config), true);
+    if (toolFileInputRef.current) {
+      toolFileInputRef.current.accept = tool.accept;
+      toolFileInputRef.current.click();
+    }
+  };
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-[#09090b] text-[#f4f4f5] lg:h-screen lg:overflow-hidden">
+      {/* Hidden filtered file input for quick tool cards */}
+      <input
+        ref={toolFileInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = e.target.files ? Array.from(e.target.files) : [];
+          if (files.length > 0) {
+            void addFiles(files);
+          }
+          e.target.value = '';
+        }}
+      />
+
       {/* Compact Topbar (48px) */}
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-[#27272a] bg-[#121215] px-4">
         <div className="flex items-center gap-2.5">
@@ -110,8 +284,8 @@ export function App() {
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="hidden items-center gap-2 text-xs text-[#a1a1aa] sm:flex">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="hidden items-center gap-2 pr-1 text-xs text-[#a1a1aa] md:flex">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 isOnline ? 'bg-emerald-500' : 'bg-amber-400'
@@ -119,6 +293,22 @@ export function App() {
             />
             <span>{isOnline ? 'Local • Offline pronto' : 'Local • Modo offline'}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="rounded-md px-2.5 py-1 text-xs font-medium text-[#a1a1aa] transition-colors duration-150 ease-out hover:bg-[#27272a] hover:text-[#f4f4f5]"
+          >
+            Como usar
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPrivacyOpen(true)}
+            className="rounded-md px-2.5 py-1 text-xs font-medium text-[#a1a1aa] transition-colors duration-150 ease-out hover:bg-[#27272a] hover:text-[#f4f4f5]"
+          >
+            Privacidade
+          </button>
 
           <button
             type="button"
@@ -132,11 +322,11 @@ export function App() {
 
       {/* Studio Split: Main Canvas + Fixed Right Inspector */}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* Left/Center Main Canvas */}
-        <main className="flex min-w-0 flex-1 flex-col bg-[#09090b] lg:overflow-y-auto">
+        {/* Left/Center Main Canvas with subtle studio dot-grid */}
+        <main className="studio-dot-grid flex min-w-0 flex-1 flex-col lg:overflow-y-auto">
           {/* Validation Alerts */}
           {alerts.length > 0 && (
-            <div className="space-y-1.5 border-b border-[#27272a] bg-[#0c0c0e] px-5 py-3">
+            <div className="space-y-1.5 border-b border-[#27272a] bg-[#0c0c0e]/95 px-5 py-3">
               {alerts.map((alert) => (
                 <div
                   key={alert.id}
@@ -160,9 +350,63 @@ export function App() {
           )}
 
           {items.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 sm:p-10">
-              <div className="w-full max-w-xl">
+            <div className="flex flex-1 items-center justify-center p-5 sm:p-8">
+              <div className="mx-auto w-full max-w-4xl">
+                {/* Compact Welcome Header */}
+                <div className="mb-5 text-center">
+                  <h1 className="text-lg font-semibold tracking-tight text-[#f4f4f5] sm:text-xl">
+                    Todas as ferramentas de arquivo em um só lugar
+                  </h1>
+                  <p className="mt-1 text-xs text-[#a1a1aa] sm:text-sm">
+                    Converta, comprima e redimensione localmente no navegador — sem limites de upload
+                  </p>
+                </div>
+
+                {/* Universal Dropzone */}
                 <Dropzone compact={false} onFilesAdded={addFiles} />
+
+                {/* iLovePDF-style Clickable Quick Tools Hub */}
+                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  {QUICK_TOOLS.map((tool) => {
+                    const Icon = tool.icon;
+                    const style = FAMILY_STYLES[tool.family];
+                    return (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        onClick={() => handleQuickToolClick(tool)}
+                        className={`group flex flex-col items-start rounded-xl border border-[#27272a] bg-[#121215]/95 p-3.5 text-left transition-colors duration-150 ease-out hover:bg-[#18181b] ${style.cardHover}`}
+                      >
+                        <div
+                          className={`mb-2.5 flex h-8 w-8 items-center justify-center rounded-lg border ${style.iconBox}`}
+                        >
+                          <Icon className="h-4 w-4" strokeWidth={1.75} />
+                        </div>
+                        <span className="text-xs font-semibold leading-snug text-[#f4f4f5]">
+                          {tool.title}
+                        </span>
+                        <span className="mt-1 text-[11px] leading-relaxed text-[#71717a]">
+                          {tool.subtitle}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 1-line Workflow Summary + Guide Link */}
+                <div className="mt-5 flex flex-col items-center justify-center gap-1.5 text-center text-xs text-[#71717a]">
+                  <p className="font-mono text-[11px] text-[#71717a]">
+                    1. Envie → 2. Ajuste no Inspector → 3. Compare e baixe
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setGuideOpen(true)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#a1a1aa] transition-colors duration-150 ease-out hover:text-amber-400"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>Ver guia completo e perguntas frequentes →</span>
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
@@ -173,7 +417,7 @@ export function App() {
                   <div className="flex items-center gap-2.5 text-xs">
                     {stats.activeCount > 0 ? (
                       <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#f4f4f5]" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
                         <span className="font-mono tabular-nums text-[#a1a1aa]">
                           Processando {stats.completedCount + stats.errorCount}/
                           {stats.total}…
@@ -187,7 +431,7 @@ export function App() {
                           {stats.completedCount === 1 ? 'arquivo' : 'arquivos'}
                         </span>
                         <span className="text-[#71717a]">·</span>
-                        <span className="font-mono tabular-nums text-emerald-400">
+                        <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-emerald-400">
                           -{stats.savedPercent.toFixed(0)}%
                         </span>
                         <span className="text-[#71717a]">·</span>
@@ -216,12 +460,12 @@ export function App() {
                       type="button"
                       disabled={stats.completedCount === 0 || isExportingZip}
                       onClick={handleDownloadZip}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#fafafa] px-3.5 text-xs font-medium text-[#09090b] transition-colors duration-150 ease-out hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f59e0b] px-3.5 text-xs font-semibold text-[#09090b] transition-colors duration-150 ease-out hover:bg-[#fbbf24] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {isExportingZip ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <Archive className="h-3.5 w-3.5" strokeWidth={1.85} />
                       )}
                       Baixar Tudo (.ZIP)
                     </button>
@@ -231,7 +475,7 @@ export function App() {
                 {stats.activeCount > 0 && (
                   <div className="mt-2.5 h-0.5 w-full overflow-hidden rounded-full bg-[#27272a]">
                     <div
-                      className="h-full bg-[#fafafa] transition-all duration-150 ease-out"
+                      className="h-full bg-[#f59e0b] transition-all duration-150 ease-out"
                       style={{
                         width: `${Math.round(
                           ((stats.completedCount + stats.errorCount) / stats.total) * 100
@@ -257,12 +501,22 @@ export function App() {
 
         {/* Fixed Right Inspector Panel (332px) */}
         <aside className="w-full border-t border-[#27272a] bg-[#121215] lg:w-[332px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-          <SettingsPanel />
+          <SettingsPanel
+            activeTab={inspectorTab}
+            onTabChange={setInspectorTab}
+          />
         </aside>
       </div>
 
+      {/* First-visit LGPD Banner */}
+      <LgpdBanner
+        visible={lgpdBannerVisible}
+        onAcknowledge={() => setLgpdBannerVisible(false)}
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+      />
+
       {/* Compact Studio Footer */}
-      <footer className="flex shrink-0 items-center justify-center border-t border-[#27272a] bg-[#121215] px-4 py-2 text-[11px] text-[#71717a]">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#27272a] bg-[#121215] px-4 py-2 text-[11px] text-[#71717a]">
         <span>
           Desenvolvido por{' '}
           <a
@@ -274,6 +528,24 @@ export function App() {
             Cauã Vitório
           </a>
         </span>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="transition-colors duration-150 ease-out hover:text-[#f4f4f5]"
+          >
+            Como usar
+          </button>
+          <span className="text-[#3f3f46]">·</span>
+          <button
+            type="button"
+            onClick={() => setPrivacyOpen(true)}
+            className="transition-colors duration-150 ease-out hover:text-[#f4f4f5]"
+          >
+            Privacidade (LGPD)
+          </button>
+        </div>
       </footer>
 
       {/* Modals */}
@@ -282,6 +554,18 @@ export function App() {
         completedItems={stats.visualCompleted}
         onSelectItem={(id) => setCompareItemId(id)}
         onClose={() => setCompareItemId(null)}
+      />
+
+      <GuideModal
+        isOpen={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+      />
+
+      <PrivacyModal
+        isOpen={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
+        onPurged={() => setLgpdBannerVisible(true)}
       />
 
       <AboutModal isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />

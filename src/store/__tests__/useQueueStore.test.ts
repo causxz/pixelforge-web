@@ -10,7 +10,13 @@ vi.mock('../../workers/pool', () => ({
   },
 }));
 
-import { DEFAULT_CONFIG, useQueueStore } from '../useQueueStore';
+import {
+  CONFIG_STORAGE_KEY,
+  DEFAULT_CONFIG,
+  LGPD_ACK_STORAGE_KEY,
+  PRESETS_STORAGE_KEY,
+  useQueueStore,
+} from '../useQueueStore';
 import type { ImageItem } from '../../types';
 
 describe('useQueueStore', () => {
@@ -116,6 +122,63 @@ describe('useQueueStore', () => {
     expect(revokeSpy).toHaveBeenCalledWith('blob:orig-2');
     expect(revokeSpy).toHaveBeenCalledWith('blob:out-2');
     expect(useQueueStore.getState().items).toHaveLength(0);
+
+    if (originalRevoke) {
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        value: originalRevoke,
+        writable: true,
+        configurable: true,
+      });
+    }
+  });
+
+  it('purges all local data (LGPD Art. 18) and restores defaults', async () => {
+    const originalRevoke = URL.revokeObjectURL;
+    const revokeSpy = vi.fn();
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: revokeSpy,
+      writable: true,
+      configurable: true,
+    });
+
+    useQueueStore.getState().updateConfig({ qualidade: 55, larguraMaxima: 1280 });
+    useQueueStore.getState().saveCustomPreset('Meu Preset');
+    localStorage.setItem(LGPD_ACK_STORAGE_KEY, '1');
+
+    useQueueStore.setState({
+      items: [
+        {
+          id: 'item-lgpd',
+          file: new File([new Uint8Array([1])], 'doc.png', { type: 'image/png' }),
+          nomeOriginal: 'doc.png',
+          mimeOriginal: 'image/png',
+          inputFormat: 'png',
+          category: 'image',
+          tamanhoOriginalBytes: 50,
+          larguraOriginal: 10,
+          alturaOriginal: 10,
+          overrides: {},
+          status: 'done',
+          urlPreviewOriginal: 'blob:lgpd-orig',
+          resultado: null,
+          revision: 1,
+        },
+      ],
+    });
+
+    await useQueueStore.getState().purgeAllLocalData();
+
+    expect(localStorage.getItem(CONFIG_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(PRESETS_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(LGPD_ACK_STORAGE_KEY)).toBeNull();
+    expect(revokeSpy).toHaveBeenCalledWith('blob:lgpd-orig');
+
+    const state = useQueueStore.getState();
+    expect(state.items).toHaveLength(0);
+    expect(state.customPresets).toHaveLength(0);
+    expect(state.config.qualidade).toBe(80);
+    expect(state.config.larguraMaxima).toBeNull();
+    expect(state.config.formatoSaida).toBe('webp');
 
     if (originalRevoke) {
       Object.defineProperty(URL, 'revokeObjectURL', {
