@@ -61,6 +61,14 @@ npm run build
 
 ---
 
+## Conformidade LGPD (Lei nº 13.709/2018)
+
+- **Privacidade por Design:** nenhum arquivo, metadado ou dado pessoal é enviado para servidores externos. Todo processamento ocorre exclusivamente na memória local do navegador.
+- **Sem Cookies de Rastreamento:** não há analytics invasivos, pixels ou login. Apenas preferências de conversão e presets criados pelo usuário ficam salvos localmente em `localStorage`.
+- **Eliminação Imediata (Art. 18):** a janela **Privacidade (LGPD)** na aplicação permite apagar com um clique todas as preferências, presets, fila em memória e cache offline PWA.
+
+---
+
 ## Autor
 
 Desenvolvido por [**Cauã Vitório**](https://cauavitorio-dev.vercel.app/)
